@@ -1,0 +1,13 @@
+project_id = "mafia-experience"
+
+[functions.create-invitation]
+verify_jwt = true
+
+[functions.redeem-invitation]
+verify_jwt = true
+
+[functions.create-event-access]
+verify_jwt = true
+
+[functions.redeem-event-access]
+verify_jwt = true

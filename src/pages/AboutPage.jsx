@@ -1,0 +1,10 @@
+import { ArrowLeft, ArrowRight, Camera, Fingerprint, QrCode, Users } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import SiteHeader from '../components/SiteHeader.jsx';
+import { useLanguage } from '../context/LanguageContext.jsx';
+
+export default function AboutPage() {
+  const { t } = useLanguage();
+  return <><SiteHeader/><main className="info-page"><Link to="/" className="back-link"><ArrowLeft size={16}/> {t('Retour à l’accueil')}</Link><p className="eyebrow">{t('ABOUT THE EXPERIENCE / 001')}</p><h1>{t('Un événement.')}<br/><em>{t('Une enquête collective.')}</em></h1><p className="info-lead">{t('Mafia Experience est une expérience événementielle phygitale où chaque participant prend part à une histoire fictive avec un personnage, des missions et des décisions qui font évoluer l’enquête.')}</p><div className="info-feature-grid"><Feature icon={<Fingerprint/>} title={t('Identité secrète')} text={t('Chaque joueur reçoit un personnage et des informations qui lui sont propres.')}/><Feature icon={<Users/>} title={t('Co-création')} text={t('Les échanges, alliances, découvertes et votes influencent l’expérience collective.')}/><Feature icon={<QrCode/>} title={t('Parcours connecté')} text={t('L’invitation QR relie l’événement physique à l’espace personnel numérique.')}/><Feature icon={<Camera/>} title={t('Photobooth narratif')} text={t('Tcheezebox devient un moment de l’histoire et un point de création de souvenirs.')}/></div><section className="info-note"><p className="eyebrow">{t('OUR PRINCIPLE')}</p><h2>{t('Le scénario évolue')}<br/>{t('avec les participants.')}</h2><p>{t('Le but n’est pas de remplacer l’événement par un jeu sur écran, mais de relier les interactions humaines, les outils numériques et le Photobooth dans une seule expérience.')}</p><Link to="/register" className="button button-primary">{t('Rejoindre l’expérience')} <ArrowRight size={16}/></Link></section></main></>;
+}
+function Feature({icon,title,text}) { return <article className="info-feature"><span>{icon}</span><h2>{title}</h2><p>{text}</p></article>; }

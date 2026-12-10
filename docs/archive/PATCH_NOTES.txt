@@ -1,0 +1,36 @@
+Mafia Experience - dashboard role retrieval patch
+
+Change made:
+- Updated src/lib/api.js / getParticipantData().
+- Instead of relying on a nested PostgREST relationship from participant_roles to roles, the app now fetches the participant's role_id first, then fetches the matching role by id and event_id.
+- This is intended to make the participant identity lookup more robust with the composite (role_id, event_id) foreign key.
+
+Important:
+- .env.local and Supabase CLI .temp metadata were deliberately excluded.
+- node_modules was excluded; run npm install in the project folder before npm run dev/build.
+- Supabase database and Edge Functions were not modified or deployed.
+- The role display must still be tested using a participant account on the connected Supabase project.
+
+
+Mafia Experience — récupération du mot de passe
+
+Ajouts dans cette version :
+- Lien « Mot de passe oublié ? » sur la page de connexion.
+- Formulaire d'envoi du lien de récupération par e-mail via Supabase Auth.
+- Page /reset-password pour choisir et confirmer un nouveau mot de passe.
+- Traductions FR / AR pour les nouveaux écrans.
+- Le lien de récupération revient sur le domaine public Vercel en production, jamais sur localhost.
+
+Configuration Supabase obligatoire avant le test :
+1. Ouvrir Supabase > Authentication > URL Configuration.
+2. Utiliser le domaine Vercel actuellement configuré comme Site URL.
+3. Ajouter https://TON-DOMAINE-VERCEL/reset-password dans Redirect URLs.
+4. Vérifier aussi que l'URL de connexion /login est autorisée si votre configuration l'exige.
+5. Déployer cette version sur Vercel.
+6. Tester « Mot de passe oublié ? » avec une adresse e-mail de test, puis ouvrir le lien reçu sur le téléphone.
+
+Important :
+- Le changement de code ne modifie aucun compte ni mot de passe existant.
+- Les e-mails sont envoyés par le fournisseur configuré dans Supabase Auth (SMTP).
+- Si l'e-mail de récupération n'arrive pas, vérifier Authentication > Logs et la configuration SMTP.
+- La construction locale n'a pas pu être validée dans cet environnement faute de fin d'installation des dépendances ; lancer `npm install` puis `npm run build` dans le dossier Mafia avant déploiement.
