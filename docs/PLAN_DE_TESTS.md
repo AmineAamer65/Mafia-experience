@@ -23,6 +23,11 @@
 | F17 | Photo de groupe | Mode disponible uniquement après attribution du groupe ; cadre exporté avec signature Tcheezebox et code du groupe | À tester |
 | F18 | Téléchargement photo | Le participant peut télécharger le JPEG final avec son filtre ou son cadre | À tester |
 | F19 | Confidentialité photo | Un participant ne peut lire que ses propres souvenirs ; une photo de groupe reste privée par défaut | À tester |
+| F20 | Réessayer une étape en échec | La première étape `failed` redevient `pending` ; le calendrier est décalé sans changer l'ordre ; la reprise exécute les étapes restantes | À tester |
+| F21 | Récupération d'un groupe | Seuls les votes et missions du groupe sélectionné sont réinitialisés ; membres, rôles et quatre autres groupes restent inchangés | À tester |
+| F22 | Redémarrage complet | Les votes, missions terminées, publications planifiées et résultats sont réinitialisés ; 20 comptes, 5 groupes et rôles restent identiques | À tester |
+| F23 | Journal de récupération | Chaque action d'administration est inscrite dans `event_recovery_log` | À tester |
+| F24 | Export QR | QR téléchargé en PNG ; partage de l’image via la feuille native si prise en charge ; partage du lien via WhatsApp | À tester |
 
 ## B. Tests de sécurité RLS
 

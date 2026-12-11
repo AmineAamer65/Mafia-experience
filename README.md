@@ -173,3 +173,12 @@ Le Dashboard Admin utilise un QR partagé limité à 20 comptes inscrits. Les r�
 
 Pour appliquer la mise à jour, lire `docs/GUIDE_QR_AUTOMATIQUE.md` et `docs/GUIDE_GROUPES_20_JOUEURS.md`. La migration `202612100003_official_groups_and_capacity_20.sql` est additive : elle conserve les anciennes lignes de rôles et archive les affectations précédentes avant une réattribution. Ne pas l'appliquer avant d'avoir vérifié la sauvegarde et l'état des migrations du projet Supabase distant.
 
+
+
+## 12. Récupération du scénario (nouveau)
+
+Le module de récupération permet de réessayer la première étape d'automatisation en échec, de réinitialiser uniquement les votes et missions d'un groupe, ou de redémarrer tout l'événement en conservant les 20 comptes, les cinq groupes et les rôles.
+
+Avant de publier le frontend, appliquer une seule fois `supabase/migrations/202612110001_game_recovery_controls.sql` au projet Supabase existant. Le guide complet, les préconditions et les tests se trouvent dans `docs/GUIDE_RECUPERATION_JEU.md`.
+
+Le QR partagé peut aussi être exporté en PNG, partagé via la feuille de partage native du téléphone et son lien peut être envoyé directement dans WhatsApp.

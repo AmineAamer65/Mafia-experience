@@ -334,6 +334,21 @@ export async function setAutomationPaused(eventId, paused) {
   return unwrap(await supabase.rpc('set_event_automation_paused', { p_event_id: eventId, p_paused: paused }));
 }
 
+export async function retryFailedAutomationStep(eventId) {
+  ensureClient();
+  return unwrap(await supabase.rpc('retry_failed_event_automation_step', { p_event_id: eventId }));
+}
+
+export async function resetEventGroupProgress(eventId, groupId) {
+  ensureClient();
+  return unwrap(await supabase.rpc('reset_event_group_progress', { p_event_id: eventId, p_group_id: groupId }));
+}
+
+export async function restartEventAutomation(eventId, newStartAt) {
+  ensureClient();
+  return unwrap(await supabase.rpc('restart_event_automation', { p_event_id: eventId, p_new_start_at: newStartAt }));
+}
+
 export async function submitContactMessage(fullName, email, message) {
   ensureClient();
   return unwrap(await supabase.from('contact_messages').insert({ full_name: fullName, email, message }).select('id').single());

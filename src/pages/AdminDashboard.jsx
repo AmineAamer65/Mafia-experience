@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Activity, AlertCircle, CalendarClock, Check, CircleDot, ClipboardList, Eye, EyeOff, Flag, Pause, Play, Plus, QrCode, RefreshCw, Shield, Users, Vote, X, Workflow } from 'lucide-react';
+import { Activity, AlertCircle, CalendarClock, Check, CircleDot, ClipboardList, Eye, EyeOff, Flag, Pause, Play, Plus, QrCode, RefreshCw, RotateCcw, Shield, Users, Vote, X, Workflow } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import SiteHeader from '../components/SiteHeader.jsx';
 import Panel from '../components/Panel.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
-import { createClue, createSharedEventAccess, createMission, deleteClue, generateEventGroups, getAdminOverview, getCurrentEvent, getEventGroups, getEventReveal, removeParticipant, scheduleEventAutomation, setAutomationPaused, updateClue } from '../lib/api.js';
+import { createClue, createSharedEventAccess, createMission, deleteClue, generateEventGroups, getAdminOverview, getCurrentEvent, getEventGroups, getEventReveal, removeParticipant, resetEventGroupProgress, restartEventAutomation, retryFailedAutomationStep, scheduleEventAutomation, setAutomationPaused, updateClue } from '../lib/api.js';
 import { supabase, isSupabaseConfigured } from '../lib/supabase.js';
 import { useLanguage } from '../context/LanguageContext.jsx';
 
@@ -27,6 +27,7 @@ export default function AdminDashboard() {
   const [missionForm, setMissionForm] = useState({ title: '', titleAr: '', description: '', descriptionAr: '', roleId: '' });
   const [sharedAccess, setSharedAccess] = useState(null);
   const [scheduleForm, setScheduleForm] = useState({ startAt: defaultStart(), investigationMinutes: 45, clueIntervalMinutes: 10, voteMinutes: 10, postEventMinutes: 20 });
+  const [recoveryStartAt, setRecoveryStartAt] = useState(defaultStart);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
@@ -135,6 +136,43 @@ export default function AdminDashboard() {
   };
   const toggleAutomationPause = async () => act(() => setAutomationPaused(event.id, !data.automationSettings?.automation_paused), 'Automatisation mise à jour.');
 
+  const ensureAutomationPaused = async () => {
+    if (data.automationSettings?.automation_enabled && !data.automationSettings.automation_paused) {
+      await setAutomationPaused(event.id, true);
+    }
+  };
+
+  const handleRetryFailedStep = async () => {
+    if (!window.confirm(t('Réessayer la première étape en échec ? Les étapes suivantes seront décalées pour conserver l’ordre du scénario.'))) return;
+    await act(async () => {
+      await ensureAutomationPaused();
+      await retryFailedAutomationStep(event.id);
+    }, 'Étape en échec réinitialisée. Vérifie le scénario puis reprends l’automatisation.');
+  };
+
+  const handleResetGroup = async (group) => {
+    if (!window.confirm(`${t('Réinitialiser les votes et les missions du groupe')} ${group.group_code} ? ${t('Les quatre participants, leurs rôles et les autres groupes seront conservés. L’automatisation sera mise en pause.')}`)) return;
+    await act(async () => {
+      await ensureAutomationPaused();
+      await resetEventGroupProgress(event.id, group.id);
+    }, 'Groupe réinitialisé. Les rôles et les autres groupes sont inchangés ; l’automatisation reste en pause.');
+  };
+
+  const handleRestartEntireGame = async (e) => {
+    e.preventDefault();
+    const newStart = new Date(recoveryStartAt);
+    if (Number.isNaN(newStart.getTime()) || newStart <= new Date(Date.now() + 60 * 1000)) {
+      setError(t('Choisis une nouvelle date de démarrage située au moins une minute dans le futur.'));
+      return;
+    }
+    if (!window.confirm(t('Redémarrer toute la partie ? Tous les votes, les missions terminées et la publication des indices programmés seront réinitialisés. Les 20 comptes, les cinq groupes et les rôles resteront inchangés.'))) return;
+    await act(async () => {
+      await ensureAutomationPaused();
+      await restartEventAutomation(event.id, newStart.toISOString());
+      setFinalReveal([]);
+    }, 'La partie a été réinitialisée. Les comptes, les groupes et les rôles sont conservés ; vérifie la nouvelle heure de démarrage.');
+  };
+
   const eventTitle = event ? (locale === 'ar' ? (event.title_ar || event.title) : event.title) : '';
   const displayClue = (item, key) => locale === 'ar' ? (item[`${key}_ar`] || item[key]) : item[key];
   const displayStatus = (status) => t(({ draft: 'En préparation', live: 'En cours', closed: 'Clôturé', pending: 'À venir', completed: 'Exécuté', failed: 'Échec', cancelled: 'Annulé' })[status] || status);
@@ -154,7 +192,8 @@ export default function AdminDashboard() {
         <button type="button" className="button button-primary" disabled={busy || !groupSchemaAvailable || event.status !== 'draft' || data.participants.length !== 20 || gameGroups.length > 0 || data.roles.length !== 4} onClick={handleGenerateGroups}>{t('Générer les 5 groupes')}</button>
         {data.participants.length !== 20 && <p className="small-text muted-copy">{t('L’attribution des groupes devient disponible lorsque les 20 participants sont inscrits.')}</p>}
         {data.roles.length !== 4 && <p className="small-text muted-copy">{t('Les quatre rôles officiels doivent être présents dans Supabase.')}</p>}
-        {gameGroups.length > 0 && <div className="item-list group-list">{gameGroups.map((group) => <div className="group-card" key={group.id}><div className="list-item"><div><strong>{group.group_code}</strong><p>{t('Groupe')} {group.group_number} · {group.players.length}/4 {t('joueurs')}</p></div><span className={`status-pill ${group.status === 'live' ? 'status-live' : group.status === 'closed' ? 'status-closed' : 'status-pending'}`}>{t(group.status)}</span></div><div className="item-list">{group.players.map((player) => <div className="list-item" key={player.profileId}><div><strong>{player.playerCode || '—'} · {player.fullName}</strong><p>{player.roleName ? (locale === 'ar' ? (player.roleNameAr || t(player.roleName)) : player.roleName) : t('Rôle non attribué')}{player.roleCode ? ` · ${player.roleCode}` : ''}</p></div></div>)}</div></div>)}</div>}
+        {gameGroups.length > 0 && <div className="item-list group-list">{gameGroups.map((group) => <div className="group-card" key={group.id}><div className="list-item"><div><strong>{group.group_code}</strong><p>{t('Groupe')} {group.group_number} · {group.players.length}/4 {t('joueurs')}</p></div><span className={`status-pill ${group.status === 'live' ? 'status-live' : group.status === 'closed' ? 'status-closed' : 'status-pending'}`}>{t(group.status)}</span></div><div className="item-list">{group.players.map((player) => <div className="list-item" key={player.profileId}><div><strong>{player.playerCode || '—'} · {player.fullName}</strong><p>{player.roleName ? (locale === 'ar' ? (player.roleNameAr || t(player.roleName)) : player.roleName) : t('Rôle non attribué')}{player.roleCode ? ` · ${player.roleCode}` : ''}</p></div></div>)}</div>{event.status === 'live' && data.automationSettings?.automation_enabled && !data.eventSettings?.results_published && <button type="button" className="button button-outline group-recovery-button" disabled={busy} onClick={() => handleResetGroup(group)}><RotateCcw size={15}/> {t('Réinitialiser ce groupe')}</button>}</div>)}</div>}
+        {gameGroups.length > 0 && event.status === 'live' && <p className="small-text muted-copy">{t('La récupération d’un groupe efface uniquement ses votes et remet ses missions à zéro. Les membres, les rôles, les indices et les quatre autres groupes restent inchangés. Mettez l’automatisation en pause avant toute récupération.')}</p>}
       </Panel>
 
       <Panel title={t('Automatisation')} eyebrow={t('FULL AUTOMATION / SCHEDULE')}><div className="automation-intro"><Workflow size={22}/><div><strong>{t('La partie opérationnelle se déroule automatiquement.')}</strong><p className="muted-copy">{t('La configuration sera exécutée par Supabase Cron, même si ton navigateur est fermé.')}</p><p className="small-text muted-copy">{t('Vérifie les heures et le contenu avant de programmer : après activation, le scénario s’exécutera sans intervention manuelle.')}</p><p className="small-text muted-copy">{t('Le moteur vérifie le calendrier chaque minute. Une fois programmé, les rôles, missions et indices sont verrouillés pour protéger le scénario.')}</p><p className="small-text muted-copy">{t('L’heure du scénario est indicative à la minute près.')}</p></div></div>
@@ -169,6 +208,17 @@ export default function AdminDashboard() {
         {data.automationSettings && <div className="automation-steps"><h3>{t('Progression du scénario')}</h3>{scheduledSteps.map((step) => <div className="automation-step" key={step.id}><div><strong>{stepLabel(step)}</strong>{step.action_type === 'publish_clue' && <small>{(() => { const item = data.clues.find((clueItem) => clueItem.id === step.payload?.clue_id); return item ? (locale === 'ar' ? (item.title_ar || item.title) : item.title) : ''; })()}</small>}<small>{formatDate(step.execute_at)}</small>{step.last_error && <small className="state-error">{step.last_error}</small>}</div><span className={`status-pill status-${step.status === 'completed' ? 'completed' : step.status === 'failed' ? 'closed' : step.status === 'pending' ? 'pending' : 'draft'}`}>{displayStatus(step.status)}</span></div>)}{!scheduledSteps.length && <p className="empty-state">{t('Aucune étape programmée.')}</p>}</div>}
       </Panel>
 
+      {data.automationSettings && <Panel title={t('Centre de récupération')} eyebrow={t('SAFE RECOVERY / ADMIN')}>
+        <div className="recovery-intro"><Shield size={20}/><p>{t('Utilise ces commandes seulement après une panne ou une erreur de scénario. Toutes les opérations sont journalisées et les comptes participants ne sont jamais supprimés.')}</p></div>
+        {data.automationSteps.some((step) => step.status === 'failed') && <div className="recovery-action"><div><strong>{t('Une étape automatique est en échec')}</strong><p className="small-text muted-copy">{t('La première étape en échec bloque les suivantes. Mets le scénario en pause, puis réessaie cette étape. Les prochaines heures seront décalées pour préserver l’ordre.')}</p></div><button type="button" className="button button-outline" disabled={busy} onClick={handleRetryFailedStep}><RotateCcw size={15}/> {t('Réessayer l’étape en échec')}</button></div>}
+        <form className="recovery-restart-form" onSubmit={handleRestartEntireGame}>
+          <div><strong>{t('Redémarrer toute la partie')}</strong><p className="small-text muted-copy">{t('Réinitialise les votes, la progression des missions et la publication des indices programmés, puis redémarre le calendrier. Les 20 comptes, les cinq groupes et les quatre rôles de chaque groupe sont conservés.')}</p></div>
+          <label>{t('Nouvelle date et heure de démarrage')}<input type="datetime-local" value={recoveryStartAt} onChange={(e) => setRecoveryStartAt(e.target.value)} required/></label>
+          <button type="submit" className="button button-primary" disabled={busy}><RotateCcw size={16}/> {t('Confirmer le redémarrage complet')}</button>
+        </form>
+        <p className="small-text muted-copy">{t('Pour un incident isolé, utilise plutôt « Réinitialiser ce groupe » dans la carte du groupe concerné. Le redémarrage complet est une opération globale.')}</p>
+      </Panel>}
+
       <div className="dashboard-grid">
         <Panel title={t('Gestion des indices')} eyebrow={t('CLUES / CONTENT')}><form className="form-stack compact-form" onSubmit={addClue}><label>{t('Titre')}<input disabled={configurationLocked} dir="ltr" lang="fr" value={clue.title} onChange={(e) => setClue({ ...clue, title: e.target.value })} required placeholder={t('Ex. Une lettre anonyme')}/></label><label>{t('Titre (arabe)')}<input disabled={configurationLocked} dir="rtl" lang="ar" value={clue.titleAr} onChange={(e) => setClue({ ...clue, titleAr: e.target.value })} required placeholder="مثال: رسالة مجهولة"/></label><label>{t('Contenu')}<textarea disabled={configurationLocked} dir="ltr" lang="fr" value={clue.content} onChange={(e) => setClue({ ...clue, content: e.target.value })} rows="3" required placeholder={t('Contenu de l’indice…')}/></label><label>{t('Contenu (arabe)')}<textarea disabled={configurationLocked} dir="rtl" lang="ar" rows="3" value={clue.contentAr} onChange={(e) => setClue({ ...clue, contentAr: e.target.value })} required placeholder="محتوى الدليل…"/></label><button className="button button-primary" disabled={busy || configurationLocked}><Plus size={16}/> {t('Ajouter un indice')}</button></form>{configurationLocked && <p className="small-text muted-copy">{t('La configuration est verrouillée pendant le scénario. Utilise uniquement la pause d’urgence si nécessaire.')}</p>}<div className="item-list">{data.clues.map((item) => <div className="list-item" key={item.id}><div><strong>{displayClue(item, 'title')}</strong><p>{displayClue(item, 'content')}</p><span className={`status-pill ${item.is_published ? 'status-live' : 'status-draft'}`}>{t(item.is_published ? 'Publié' : 'Brouillon')}</span></div><div className="row-actions"><button className="icon-button" disabled={configurationLocked} onClick={() => toggleClue(item)} title={t(item.is_published ? 'Masquer' : 'Publier')}>{item.is_published ? <EyeOff size={16}/> : <Eye size={16}/>}</button><button className="icon-button danger-icon" disabled={configurationLocked} onClick={() => act(() => deleteClue(item.id), 'Indice supprimé.')} title={t('Supprimer')}><X size={16}/></button></div></div>)}{!data.clues.length && <p className="empty-state">{t('Aucun indice pour le moment.')}</p>}</div></Panel>
         <div className="stack-panels"><Panel title={t('Configuration du jeu')} eyebrow={t('4 RÔLES OFFICIELS')}><div className="role-tags">{['Mafia', 'Citoyen', 'Docteur', 'Enquêteur'].map((roleName) => { const role = data.roles.find((item) => item.name === roleName); return <span className="role-tag" key={roleName}>{role ? (locale === 'ar' ? (role.name_ar || t(role.name)) : role.name) : t(roleName)}</span>; })}</div><p className="small-text muted-copy">{t('Les quatre rôles sont définis par le système. Les anciens rôles restent conservés dans la base pour préserver l’historique, mais ne sont plus proposés pour les nouvelles parties.')}</p><div className="mission-definition-list">{data.missionDefinitions.map((m) => <div key={m.id}><strong>{displayClue(m, 'title')}</strong><small>{locale === 'ar' ? (m.roles?.name_ar || t(m.roles?.name || 'Tous les rôles')) : (m.roles?.name || t('Tous les rôles'))}</small></div>)}{!data.missionDefinitions.length && <small className="muted-copy">{t('Aucune mission configurée.')}</small>}</div><form className="form-stack compact-form mission-setup" onSubmit={addMission}><label>{t('Nom de la mission')}<input disabled={configurationLocked} dir="ltr" lang="fr" value={missionForm.title} onChange={(e) => setMissionForm({ ...missionForm, title: e.target.value })} required placeholder={t('Ex. Retrouver le dossier')}/></label><label>{t('Nom de la mission (arabe)')}<input disabled={configurationLocked} dir="rtl" lang="ar" value={missionForm.titleAr} onChange={(e) => setMissionForm({ ...missionForm, titleAr: e.target.value })} required placeholder="مثال: العثور على الملف"/></label><label>{t('Description')}<textarea disabled={configurationLocked} rows="2" dir="ltr" lang="fr" value={missionForm.description} onChange={(e) => setMissionForm({ ...missionForm, description: e.target.value })} required placeholder={t('Objectif secret…')}/></label><label>{t('Description (arabe)')}<textarea disabled={configurationLocked} dir="rtl" lang="ar" rows="2" value={missionForm.descriptionAr} onChange={(e) => setMissionForm({ ...missionForm, descriptionAr: e.target.value })} required placeholder="الهدف السري…"/></label><label>{t('Attribuer à')}<select disabled={configurationLocked} value={missionForm.roleId} onChange={(e) => setMissionForm({ ...missionForm, roleId: e.target.value })}><option value="">{t('Tous les rôles')}</option>{data.roles.map((role) => <option value={role.id} key={role.id}>{locale === 'ar' ? (role.name_ar || t(role.name)) : role.name}</option>)}</select></label><button className="button button-primary" disabled={busy || configurationLocked}>{t('Créer la mission')}</button></form>{configurationLocked && <p className="small-text muted-copy">{t('La configuration est verrouillée pendant le scénario. Utilise uniquement la pause d’urgence si nécessaire.')}</p>}<p className="small-text muted-copy">{t('Les missions actives sont attribuées automatiquement lors de la validation du QR Code. Les nouvelles missions sont également ajoutées aux participants qui possèdent déjà le rôle concerné.')}</p></Panel>
@@ -180,7 +230,7 @@ export default function AdminDashboard() {
         <div className="event-status-card"><Users size={20}/><div><strong>{data.participants.length} / 20 {t('participants inscrits')}</strong><p>{t('Un seul QR Code pour tout le monde. Chaque personne crée son compte ; le rôle définitif est attribué après la génération des cinq groupes.')}</p></div></div>
         <button type="button" className="button button-primary" disabled={busy || !event || event.status === 'closed' || gameGroups.length > 0 || data.roles.length !== 4 || data.participants.length >= 20} onClick={handleCreateSharedAccess}><QrCode size={16}/> {sharedAccess ? t('Régénérer le QR commun') : t('Créer le QR commun')}</button>
         <p className="muted-copy small-text">{t('Le QR est partageable et peut être utilisé par 20 comptes différents au maximum. Aucun e-mail à saisir dans le Dashboard. Chaque participant indique son propre nom, son e-mail et son mot de passe lors de la création du compte. Un rôle provisoire est attribué à l’inscription, puis les rôles définitifs sont distribués par groupe lorsque les 20 participants sont inscrits. Le QR expire après 30 jours ou lorsque l’événement est clôturé.')}</p>
-        {sharedAccess && <div className="qr-result shared-access-result"><QRCodeSVG id="shared-event-access-qr" value={sharedAccess.joinUrl} size={190} level="H" includeMargin/><div><strong>{t('QR commun — jusqu’à 20 participants')}</strong><small className="muted-copy">{t('Valable jusqu’au')} {formatDate(sharedAccess.expiresAt)}</small><input readOnly value={sharedAccess.joinUrl}/><button type="button" className="button button-outline" onClick={() => navigator.clipboard.writeText(sharedAccess.joinUrl)}>{t('Copier le lien')}</button><button type="button" className="button button-outline" onClick={() => downloadSharedAccessQr()}>{t('Télécharger le QR (SVG)')}</button><a className="text-link" href={sharedAccess.joinUrl} target="_blank" rel="noreferrer">{t('Tester le QR commun')}</a></div></div>}
+        {sharedAccess && <div className="qr-result shared-access-result"><QRCodeSVG id="shared-event-access-qr" value={sharedAccess.joinUrl} size={190} level="H" includeMargin/><div><strong>{t('QR commun — jusqu’à 20 participants')}</strong><small className="muted-copy">{t('Valable jusqu’au')} {formatDate(sharedAccess.expiresAt)}</small><input readOnly value={sharedAccess.joinUrl}/><button type="button" className="button button-outline" onClick={() => navigator.clipboard.writeText(sharedAccess.joinUrl)}>{t('Copier le lien')}</button><button type="button" className="button button-outline" onClick={() => downloadSharedAccessQr()}>{t('Télécharger le QR (PNG)')}</button><button type="button" className="button button-outline" onClick={() => shareSharedAccessQr()}>{t('Partager l’image QR')}</button><button type="button" className="button button-outline" onClick={() => shareSharedAccessOnWhatsApp(sharedAccess.joinUrl)}>{t('Partager le lien sur WhatsApp')}</button><a className="text-link" href={sharedAccess.joinUrl} target="_blank" rel="noreferrer">{t('Tester le QR commun')}</a></div></div>}
         {window.location.hostname === 'localhost' && <p className="alert alert-error">{t('Pour scanner ce QR avec un téléphone, ouvre le Dashboard depuis le domaine Vercel. Une adresse localhost ne fonctionne pas sur un autre appareil.')}</p>}
         {data.roles.length !== 4 && <p className="small-text muted-copy">{t('Les quatre rôles officiels doivent être présents dans Supabase.')}</p>}
         {data.participants.length >= 20 && <p className="alert alert-error">{t('Les 20 places sont complètes.')}</p>}
@@ -194,17 +244,81 @@ export default function AdminDashboard() {
 function Stat({ icon, label, value }) { return <div className="stat-card"><span className="stat-icon">{icon}</span><span className="stat-value">{value}</span><span className="stat-label">{label}</span></div>; }
 function ConfigNotice() { const { t } = useLanguage(); return <main className="simple-state"><div className="simple-state-card"><Shield size={38}/><h1>{t('Configuration requise')}</h1><p>{t('Ajoutez les clés Supabase dans votre fichier .env.local, puis redémarrez le serveur.')}</p></div></main>; }
 
-function downloadSharedAccessQr() {
+async function createSharedAccessQrPng() {
   const svg = document.getElementById('shared-event-access-qr');
-  if (!svg) return;
-  const source = new XMLSerializer().serializeToString(svg);
-  const blob = new Blob([source], { type: 'image/svg+xml;charset=utf-8' });
+  if (!svg) throw new Error('Le QR Code est introuvable.');
+
+  const clone = svg.cloneNode(true);
+  clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+  clone.setAttribute('width', '760');
+  clone.setAttribute('height', '760');
+  const svgBlob = new Blob([new XMLSerializer().serializeToString(clone)], { type: 'image/svg+xml;charset=utf-8' });
+  const svgUrl = URL.createObjectURL(svgBlob);
+
+  try {
+    const image = new Image();
+    await new Promise((resolve, reject) => {
+      image.onload = resolve;
+      image.onerror = () => reject(new Error('Impossible de préparer l’image du QR Code.'));
+      image.src = svgUrl;
+    });
+
+    const canvas = document.createElement('canvas');
+    canvas.width = 760;
+    canvas.height = 760;
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('Le navigateur ne peut pas créer l’image PNG.');
+    context.fillStyle = '#ffffff';
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+
+    const pngBlob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+    if (!pngBlob) throw new Error('La création du fichier PNG a échoué.');
+    return pngBlob;
+  } finally {
+    window.setTimeout(() => URL.revokeObjectURL(svgUrl), 60000);
+  }
+}
+
+function downloadBlob(blob, filename) {
   const objectUrl = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
   anchor.href = objectUrl;
-  anchor.download = 'mafia-experience-qr-commun.svg';
+  anchor.download = filename;
+  anchor.style.display = 'none';
   document.body.appendChild(anchor);
   anchor.click();
   anchor.remove();
-  URL.revokeObjectURL(objectUrl);
+  // Keep the object URL alive long enough for Safari/iOS to begin the download.
+  window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
+}
+
+async function downloadSharedAccessQr() {
+  try {
+    const pngBlob = await createSharedAccessQrPng();
+    downloadBlob(pngBlob, 'mafia-experience-qr-commun.png');
+  } catch (error) {
+    window.alert(error.message || 'Le téléchargement du QR Code a échoué.');
+  }
+}
+
+async function shareSharedAccessQr() {
+  try {
+    const pngBlob = await createSharedAccessQrPng();
+    const file = new File([pngBlob], 'mafia-experience-qr-commun.png', { type: 'image/png' });
+    if (navigator.share && navigator.canShare?.({ files: [file] })) {
+      await navigator.share({ files: [file], title: 'Mafia Experience — QR Code commun' });
+      return;
+    }
+    downloadBlob(pngBlob, 'mafia-experience-qr-commun.png');
+  } catch (error) {
+    if (error?.name === 'AbortError') return;
+    window.alert(error.message || 'Le partage de l’image QR a échoué.');
+  }
+}
+
+function shareSharedAccessOnWhatsApp(joinUrl) {
+  const message = `Rejoins Mafia Experience — Tcheezebox Live 2030 : ${joinUrl}`;
+  const whatsappUrl = `https://wa.me/?text=${encodeURIComponent(message)}`;
+  window.open(whatsappUrl, '_blank', 'noopener,noreferrer');
 }

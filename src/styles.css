@@ -336,3 +336,19 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 .photobooth-group-stamp{align-self:flex-end;border:1px solid rgba(230,183,120,.8);padding:6px 9px;background:rgba(5,6,9,.5);font:600 9px 'Oswald',sans-serif;letter-spacing:.12em;color:#f6e8d2;}
 .photobooth-preview{object-fit:contain;background:#050609;}
 @media(max-width:680px){.photobooth-filter-info{padding:10px}.photobooth-live-brand span{font-size:10px}.photobooth-live-brand small{font-size:7px}.photobooth-live-title small{font-size:8px}.photobooth-group-stamp{font-size:8px;padding:5px 7px}}
+
+/* Safe game recovery controls */
+.recovery-intro{display:flex;align-items:flex-start;gap:12px;padding:14px 15px;margin-bottom:16px;border:1px solid rgba(239,51,73,.32);background:#0e1116;color:var(--muted)}
+.recovery-intro>svg{color:var(--gold);flex-shrink:0;margin-top:2px}
+.recovery-intro p{margin:0;font-size:12px;line-height:1.7}
+.recovery-action{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:15px 0;border-bottom:1px solid var(--line)}
+.recovery-action strong,.recovery-restart-form strong{font-size:13px}
+.recovery-action p,.recovery-restart-form p{max-width:720px;margin:6px 0 0;line-height:1.65}
+.recovery-action .button{flex-shrink:0}
+.recovery-restart-form{display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,.6fr);gap:14px;align-items:end;padding-top:17px}
+.recovery-restart-form>div{grid-column:1/-1}
+.recovery-restart-form label{display:flex;flex-direction:column;gap:7px;color:#d5d2ca;font-size:11px;font-weight:700}
+.recovery-restart-form input{width:100%;min-width:0;padding:12px 13px;background:#151920;border:1px solid #30343c;color:#f4f2ed;font-size:13px}
+.recovery-restart-form .button{min-height:43px}
+.group-recovery-button{margin-top:10px}
+@media(max-width:680px){.recovery-action{align-items:stretch;flex-direction:column}.recovery-action .button{width:100%}.recovery-restart-form{grid-template-columns:1fr}.recovery-restart-form>div{grid-column:auto}.recovery-restart-form .button{width:100%}}
