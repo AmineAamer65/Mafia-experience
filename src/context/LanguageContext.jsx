@@ -153,6 +153,8 @@ const AR = {
   'Partager l’image QR': 'مشاركة صورة QR',
   'Partager le lien sur WhatsApp': 'مشاركة الرابط عبر واتساب',
   'Le système fonctionne sur le serveur Supabase, même lorsque le tableau de bord est fermé.': 'يعمل النظام على خادم Supabase حتى عند إغلاق لوحة التحكم.',
+  'Récupération disponible après programmation': 'ستصبح الاستعادة متاحة بعد جدولة اللعبة',
+  'Programme d’abord le calendrier automatique. Les commandes de reprise et de redémarrage apparaîtront dès que le plan sera enregistré.': 'قم أولاً بجدولة التشغيل التلقائي. ستظهر أدوات الاستئناف وإعادة التشغيل بعد حفظ الخطة.',
   'Centre de récupération': 'مركز استعادة اللعبة',
   'SAFE RECOVERY / ADMIN': 'استعادة آمنة / المشرف',
   'Utilise ces commandes seulement après une panne ou une erreur de scénario. Toutes les opérations sont journalisées et les comptes participants ne sont jamais supprimés.': 'استخدم أدوات الاستعادة فقط بعد حدوث عطل أو خطأ في السيناريو. يتم تسجيل جميع العمليات ولا يتم حذف حسابات المشاركين أبداً.',
